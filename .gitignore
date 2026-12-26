@@ -1,0 +1,15 @@
+# Test and coverage output
+*.test
+*.out
+coverage.*
+*.prof
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Tooling
+node_modules/
+/tmp/
