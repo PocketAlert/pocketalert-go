@@ -414,7 +414,7 @@ bash scripts/contract-test.sh   # contract tests against a Prism mock of the spe
 **Release.** Update `Version` in `version.go` and [CHANGELOG.md](CHANGELOG.md), merge to `main`, then push a matching tag:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
 The release workflow checks that the tag matches the version, runs the tests, asks the Go module proxy to index it and creates the GitHub release.

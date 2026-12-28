@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-28
+
+### Security
+
+- `Messages.Delete(ctx, "bulk")` is refused before any request. It reached `DELETE /v1/messages/bulk`, which
+  deletes every message on the account. Ids that are `.` or `..` are refused as well.
+- Redirects are no longer followed. No API call needs one, and a redirect to another host would have
+  received the API key in the `Token` header. A client passed to `WithHTTPClient` with its own
+  `CheckRedirect` keeps it.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
@@ -30,4 +40,5 @@ All notable changes to this project are documented here. The format follows
 - `Questions` service: `Create`, `Get` (optional long-poll `Wait`), `List`, `Cancel`, with
   `Question`, `QuestionOption`, `QuestionAnswer` and `QuestionStatus` types.
 
+[0.1.1]: https://github.com/PocketAlert/pocketalert-go/releases/tag/v0.1.1
 [0.1.0]: https://github.com/PocketAlert/pocketalert-go/releases/tag/v0.1.0

@@ -444,6 +444,13 @@ func (s *MessagesService) Get(ctx context.Context, tid string) (*Message, error)
 
 // Delete deletes a message and its attachment.
 func (s *MessagesService) Delete(ctx context.Context, tid string) error {
+	// DELETE /v1/messages/bulk deletes every message on the account, and the
+	// server redirects the same path with a slash at the end to it.
+	for _, part := range strings.Split(tid, "/") {
+		if strings.TrimSpace(part) == "bulk" {
+			return fmt.Errorf("%w: %q is not a message tid", ErrInvalidParams, tid)
+		}
+	}
 	path, err := tidPath("/v1/messages/%s", tid)
 	if err != nil {
 		return err

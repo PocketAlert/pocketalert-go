@@ -101,7 +101,8 @@ func WithBaseURL(baseURL string) Option {
 	return func(c *Client) { c.baseURL = strings.TrimSpace(baseURL) }
 }
 
-// WithHTTPClient sets the HTTP client used for requests.
+// WithHTTPClient sets the HTTP client used for requests. Redirects are not
+// followed unless hc has its own CheckRedirect.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(c *Client) { c.httpClient = hc }
 }
@@ -172,6 +173,13 @@ func NewClient(opts ...Option) (*Client, error) {
 	if c.httpClient == nil {
 		c.httpClient = &http.Client{}
 	}
+	if c.httpClient.CheckRedirect == nil {
+		// No API call needs one, and net/http would forward the Token header to another host.
+		// A copy, because the caller may use the client elsewhere.
+		hc := *c.httpClient
+		hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		c.httpClient = &hc
+	}
 
 	c.Messages = &MessagesService{client: c}
 	c.ScheduledMessages = &ScheduledMessagesService{client: c}
@@ -215,6 +223,10 @@ func newJSONRequest(method, path string, v any) (*request, error) {
 func tidPath(format, tid string) (string, error) {
 	if strings.TrimSpace(tid) == "" {
 		return "", fmt.Errorf("%w: tid is empty", ErrInvalidParams)
+	}
+	// URL normalization drops dot segments, so such a tid would address the whole collection.
+	if tid == "." || tid == ".." {
+		return "", fmt.Errorf("%w: invalid tid %q", ErrInvalidParams, tid)
 	}
 	return fmt.Sprintf(format, url.PathEscape(tid)), nil
 }

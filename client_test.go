@@ -188,6 +188,61 @@ func TestTIDIsPathEscaped(t *testing.T) {
 	}
 }
 
+func TestDeleteRefusesIDsThatAddressTheCollection(t *testing.T) {
+	env := newTestEnv(t, respond(200, `{"data":"success"}`))
+	for _, tid := range []string{"bulk", "bulk/", ".", ".."} {
+		if err := env.client.Messages.Delete(context.Background(), tid); !errors.Is(err, ErrInvalidParams) {
+			t.Errorf("Delete(%q) = %v, want ErrInvalidParams", tid, err)
+		}
+	}
+	if n := env.rec.count(); n != 0 {
+		t.Errorf("%d requests sent, want 0", n)
+	}
+}
+
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	var paths []string
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path == "/elsewhere" {
+			_, _ = w.Write([]byte("[]"))
+			return
+		}
+		http.Redirect(w, r, srv.URL+"/elsewhere", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	custom := &http.Client{}
+	for name, opts := range map[string][]Option{"default": nil, "custom": {WithHTTPClient(custom)}} {
+		paths = nil
+		c, err := NewClient(append(opts, WithAPIKey("k"), WithBaseURL(srv.URL))...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = c.Devices.List(context.Background())
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusFound {
+			t.Errorf("%s: err = %v, want a 302 APIError", name, err)
+		}
+		if len(paths) != 1 {
+			t.Errorf("%s: requests = %v, want one", name, paths)
+		}
+	}
+	if custom.CheckRedirect != nil {
+		t.Error("the caller's client was modified")
+	}
+
+	follow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return nil }}
+	c, err := NewClient(WithHTTPClient(follow), WithAPIKey("k"), WithBaseURL(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Devices.List(context.Background()); err != nil {
+		t.Errorf("own CheckRedirect was not used: %v", err)
+	}
+}
+
 func TestUnknownFieldsIgnored(t *testing.T) {
 	env := newTestEnv(t, respond(200, `{"tid":"d1","serial_number":"s","name":"Phone","is_active":true,
 		"created_at":"04.01.2025 09:12:08","brand_new_field":{"nested":[1,2]},"another":42}`))
